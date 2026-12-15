@@ -1,0 +1,1534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio Room — script to audio play</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Familjen+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E6EAE2; --paper:#F5F7F2; --ink:#1F2A2E; --muted:#5C6964; --line:#C6CEC3;
+  --cue:#2747B8; --cue-tint:rgba(39,71,184,.12); --air:#C8332B; --air-glow:rgba(200,51,43,.5);
+  --ui:"Familjen Grotesk","Helvetica Neue",Arial,sans-serif;
+  --script:"Courier Prime","Courier New",Courier,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#151B1E; --paper:#1E2629; --ink:#E2E7DF; --muted:#9AA6A0; --line:#34413F;
+    --cue:#93ACFF; --cue-tint:rgba(147,172,255,.16); --air:#FF5E52; --air-glow:rgba(255,94,82,.55);
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cue);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* header */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top-inner{max-width:1040px;margin:0 auto;padding:.75rem 1.25rem;display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:.65rem;margin-right:auto}
+.brand h1{font-size:1.15rem;font-weight:600;margin:0;letter-spacing:-.01em}
+.lamp{width:14px;height:14px;border-radius:50%;background:var(--line);border:1px solid var(--muted);transition:background .2s,box-shadow .2s}
+body.busy .lamp{background:var(--air);border-color:var(--air);box-shadow:0 0 0 4px var(--air-glow)}
+@media (prefers-reduced-motion:no-preference){ body.busy .lamp{animation:breathe 1.6s ease-in-out infinite} }
+@keyframes breathe{50%{box-shadow:0 0 0 7px transparent}}
+.status{font-size:.875rem;color:var(--muted);min-height:1.3em}
+body.busy .status{color:var(--ink)}
+.steps{display:flex;gap:.25rem}
+.steps button{border:0;background:none;padding:.4rem .7rem;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:.45rem;color:var(--muted)}
+.steps button .n{display:inline-grid;place-items:center;width:1.4rem;height:1.4rem;border-radius:50%;border:1px solid currentColor;font-size:.75rem}
+.steps button[aria-selected="true"]{color:var(--ink);background:var(--paper)}
+.steps button[aria-selected="true"] .n{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+
+main{max-width:1040px;margin:0 auto;padding:1.5rem 1.25rem 4rem}
+h2{font-size:1.6rem;font-weight:600;letter-spacing:-.015em;margin:0 0 .35rem}
+.lede{color:var(--muted);margin:0 0 1.5rem;max-width:62ch}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:1.25rem}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem}
+fieldset{border:0;margin:0;padding:0}
+legend{font-weight:600;margin-bottom:.75rem;font-size:1.05rem}
+label.field{display:block;margin-bottom:.9rem}
+label.field span{display:block;font-size:.875rem;color:var(--muted);margin-bottom:.25rem}
+input[type=text],input[type=password],input[type=number],select,textarea.plain{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.5rem .6rem}
+.hint{font-size:.85rem;color:var(--muted);margin:.25rem 0 0}
+.check{display:flex;gap:.5rem;align-items:center;margin-top:1rem}
+
+.btn{border:1px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:6px;padding:.5rem .9rem;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{filter:brightness(1.15)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--ink);filter:none}
+.btn.small{padding:.3rem .65rem;font-size:.875rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+
+/* script source */
+details.source{margin-bottom:1.5rem}
+details.source summary{cursor:pointer;font-weight:600;padding:.25rem 0}
+textarea.src{width:100%;min-height:16rem;font:14px/1.45 var(--script);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.75rem;resize:vertical;margin:.75rem 0}
+
+/* marked-up script: the paper */
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:2rem clamp(1rem,4vw,3rem)}
+.title-in{font:700 1.4rem/1.3 var(--script);border:0;background:none;width:100%;padding:0;margin-bottom:1.5rem}
+.scene{padding:1.25rem 0 1.5rem;border-top:1px dashed var(--line)}
+.scene:first-of-type{border-top:0;padding-top:0}
+.scene-head{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:1rem}
+.scene-num{font:700 .95rem var(--script);color:var(--muted);min-width:2ch}
+.scene-title{flex:1;min-width:12rem;font:700 1rem var(--script);text-transform:uppercase;border:0;border-bottom:1px solid transparent;background:none;padding:.15rem 0}
+.scene-title:hover,.scene-title:focus{border-bottom-color:var(--line)}
+.scene-meta{font-size:.8rem;color:var(--muted)}
+.line{display:grid;grid-template-columns:10.5rem 1fr auto;gap:.75rem;align-items:start;margin-bottom:.35rem}
+.speaker{font:700 .9rem var(--script);text-transform:uppercase;background:transparent;border:1px solid transparent;border-radius:4px;padding:.4rem .3rem;cursor:pointer;width:100%}
+.speaker:hover{border-color:var(--line)}
+.editor{position:relative}
+.editor .hl,.editor textarea{font:15px/1.55 var(--script);padding:.35rem .5rem;border:1px solid transparent;border-radius:4px;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;margin:0;letter-spacing:0}
+.editor .hl{color:var(--ink);min-height:2.1rem}
+.editor .hl mark{background:var(--cue-tint);color:var(--cue);border-radius:2px;padding:0}
+.editor textarea{position:absolute;inset:0;width:100%;height:100%;resize:none;overflow:hidden;background:transparent;color:transparent;caret-color:var(--ink)}
+.editor textarea:hover{border-color:var(--line)}
+.editor textarea:focus{border-color:var(--cue);outline:none}
+.line-actions{display:flex;gap:.15rem;opacity:.35}
+.line:hover .line-actions,.line:focus-within .line-actions{opacity:1}
+.icon{border:0;background:none;cursor:pointer;width:1.9rem;height:1.9rem;border-radius:4px;color:var(--muted);font-size:1rem;line-height:1}
+.icon:hover{background:var(--bg);color:var(--ink)}
+.scene-foot{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-top:.75rem;padding-left:11.25rem}
+.scene-foot audio{height:34px;max-width:100%}
+.empty{text-align:center;padding:3rem 1rem;color:var(--muted)}
+.tagkey{font-size:.85rem;color:var(--muted);margin:-.5rem 0 1.25rem}
+.tagkey mark{background:var(--cue-tint);color:var(--cue);font-family:var(--script);padding:0 .2rem;border-radius:2px}
+
+/* source mode + chapters */
+.modes{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px;margin-top:.75rem;background:var(--bg)}
+.modes label{position:relative;cursor:pointer}
+.modes input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.modes span{display:block;padding:.35rem .8rem;border-radius:5px;font-size:.9rem;color:var(--muted)}
+.modes input:checked + span{background:var(--paper);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.modes input:focus-visible + span{outline:2px solid var(--cue);outline-offset:1px}
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.25rem 1rem;margin-top:1rem;max-width:56rem}
+.options label.field{margin-bottom:.5rem}
+.mode-note{font-size:.875rem;color:var(--muted);margin:.5rem 0 0;max-width:70ch}
+.chapters{margin:.25rem 0 1rem;border:1px solid var(--line);border-radius:6px;max-height:18rem;overflow:auto;background:var(--bg)}
+.chapters-head{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin:.25rem 0 .5rem;font-size:.9rem}
+.chapters-head .link{border:0;background:none;color:var(--cue);cursor:pointer;padding:0;font-size:.9rem}
+.chap{display:grid;grid-template-columns:auto 1fr auto auto;gap:.75rem;align-items:center;padding:.45rem .75rem;border-bottom:1px solid var(--line);cursor:pointer}
+.chap:last-child{border-bottom:0}
+.chap .t{font-family:var(--script);font-size:.95rem}
+.chap .c{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.chap .s{font-size:.8rem;color:var(--muted);min-width:5.5rem;text-align:right}
+.chap .s.done{color:var(--cue)}
+
+/* episodes in the script */
+.episode{margin-top:2.5rem}
+.episode:first-child{margin-top:0}
+.episode-head{display:flex;align-items:baseline;gap:1rem;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:.4rem;margin-bottom:1.25rem}
+.episode-head h3{font:700 1.15rem/1.3 var(--script);margin:0;flex:1}
+.episode-head .scene-meta{white-space:nowrap}
+tr.ep-row td{background:var(--bg);font-weight:600;border-bottom:1px solid var(--ink)}
+tr.ep-row .row{justify-content:flex-end}
+
+/* re-script panel */
+.rescript{margin:.5rem 0 0 11.25rem;padding:.75rem 1rem;border:1px solid var(--cue);border-radius:6px;background:var(--cue-tint)}
+.rescript textarea.plain{font:inherit;resize:vertical}
+.check-inline{display:flex;gap:.35rem;align-items:center;font-size:.9rem}
+@media (max-width:720px){ .rescript{margin-left:0} }
+
+/* voice changes */
+.vc-chip{grid-column:2/-1;justify-self:start;border:1px dashed var(--cue);background:var(--cue-tint);color:var(--cue);border-radius:4px;font-size:.8rem;padding:.15rem .5rem;margin-top:.35rem;cursor:pointer}
+.vc-chip.needs,tr.vc-row.needs .vc-where{color:var(--air);border-color:var(--air)}
+.vc-chip.needs{background:transparent}
+tr.vc-row td{border-bottom-style:dashed;font-size:.9rem}
+.vc-where{color:var(--muted);padding-left:1.25rem}
+.vc-arrow{color:var(--cue)}
+input.vc-note{font-size:.875rem;padding:.35rem .5rem}
+tr.vc-row .row{flex-wrap:nowrap;gap:.25rem}
+@media (max-width:720px){ .vc-chip{grid-column:1/-1} }
+
+/* cast + mix tables */
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:500;font-size:.85rem;color:var(--muted);padding:.4rem .5rem;border-bottom:1px solid var(--line)}
+td{padding:.55rem .5rem;border-bottom:1px solid var(--line);vertical-align:middle}
+td input[type=text].name{font:700 .9rem var(--script);text-transform:uppercase;background:transparent;border-color:transparent}
+td input[type=text].name:hover,td input[type=text].name:focus{border-color:var(--line)}
+td.desc{color:var(--muted);font-size:.9rem;max-width:22rem}
+td.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.tablewrap{overflow-x:auto}
+.ready{color:var(--cue)}
+.mixbar{display:flex;gap:1rem;align-items:end;flex-wrap:wrap;margin-bottom:1.25rem}
+.mixbar label.field{margin:0;width:9rem}
+
+.toast{position:fixed;left:50%;bottom:1.25rem;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:.7rem 1rem;border-radius:8px;max-width:min(90vw,40rem);font-size:.95rem;z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.toast.err{background:var(--air);color:#fff}
+
+@media (max-width:720px){
+  .line{grid-template-columns:1fr auto}
+  .line .speaker{grid-column:1/-1;width:auto;justify-self:start}
+  .scene-foot{padding-left:0}
+  .steps button .lbl{display:none}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand"><span class="lamp" aria-hidden="true"></span><h1>Radio Room</h1><span class="status" id="status" role="status" aria-live="polite"></span></div>
+    <nav class="steps" role="tablist" aria-label="Steps">
+      <button role="tab" data-tab="keys"><span class="n">1</span><span class="lbl">Keys</span></button>
+      <button role="tab" data-tab="script"><span class="n">2</span><span class="lbl">Script</span></button>
+      <button role="tab" data-tab="cast"><span class="n">3</span><span class="lbl">Cast</span></button>
+      <button role="tab" data-tab="mix"><span class="n">4</span><span class="lbl">Mix</span></button>
+    </nav>
+    <div class="row">
+      <button class="btn ghost small" id="newProject">New project</button>
+      <button class="btn ghost small" id="saveProject">Save project</button>
+      <button class="btn ghost small" id="openProjectBtn">Open project</button>
+      <input type="file" id="openProject" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- KEYS -->
+  <section id="tab-keys" role="tabpanel">
+    <h2>Keys and models</h2>
+    <p class="lede">Keys stay in this browser and are sent only to api.anthropic.com and api.elevenlabs.io.</p>
+    <div class="grid2">
+      <fieldset class="panel">
+        <legend>Claude (markup)</legend>
+        <label class="field"><span>Anthropic API key</span><input type="password" id="anthropicKey" autocomplete="off" placeholder="sk-ant-…"></label>
+        <label class="field"><span>Model</span><input type="text" id="claudeModel"></label>
+      </fieldset>
+      <fieldset class="panel">
+        <legend>ElevenLabs (voices)</legend>
+        <label class="field"><span>ElevenLabs API key</span><input type="password" id="elevenKey" autocomplete="off"></label>
+        <label class="field"><span>Model</span><input type="text" id="elevenModel"></label>
+        <label class="field"><span>Stability</span>
+          <select id="stability">
+            <option value="">Model default</option>
+            <option value="0">Creative — most expressive, follows tags hardest</option>
+            <option value="0.5">Natural — balanced</option>
+            <option value="1">Robust — steadiest, least reactive to tags</option>
+          </select>
+        </label>
+        <label class="field"><span>Language code (optional)</span><input type="text" id="language" placeholder="en"></label>
+      </fieldset>
+    </div>
+    <label class="check"><input type="checkbox" id="remember"> Remember keys on this computer</label>
+  </section>
+
+  <!-- SCRIPT -->
+  <section id="tab-script" role="tabpanel" hidden>
+    <details class="source" id="sourceBox" open>
+      <summary>Source</summary>
+      <div class="modes" role="radiogroup" aria-label="Source type">
+        <label><input type="radio" name="mode" value="script"><span>Play or screenplay</span></label>
+        <label><input type="radio" name="mode" value="prose"><span>Novel or story</span></label>
+      </div>
+      <div class="options" id="options"></div>
+      <p class="mode-note" id="modeNote"></p>
+      <textarea class="src" id="source"></textarea>
+      <div id="chapterBox" hidden>
+        <div class="chapters-head">
+          <strong id="chapterCount"></strong>
+          <button class="link" id="chapAll">Select all</button>
+          <button class="link" id="chapNew">Select not yet adapted</button>
+          <button class="link" id="chapNone">Clear</button>
+        </div>
+        <div class="chapters" id="chapters"></div>
+      </div>
+      <div class="row">
+        <button class="btn ghost" id="openScriptBtn">Open file</button>
+        <input type="file" id="openScript" accept=".txt,.md,.fountain,.fdx,.pdf,text/plain,application/pdf" hidden>
+        <span class="hint" id="sourceCount"></span>
+        <span class="spacer"></span>
+        <button class="btn" id="markupBtn">Mark up with Claude</button>
+      </div>
+    </details>
+
+    <div class="sheet">
+      <input class="title-in" id="title" aria-label="Play title" placeholder="Untitled play">
+      <p class="tagkey" id="tagkey" hidden><mark>[bracketed]</mark> text is an audio tag — direction the voice performs rather than reads. Edit freely; changing a scene clears its audio.</p>
+      <div class="empty" id="scriptEmpty">Paste a script above and choose <strong>Mark up with Claude</strong>. Each scene comes back as editable lines with performance and sound tags.</div>
+      <div id="scenes"></div>
+    </div>
+  </section>
+
+  <!-- CAST -->
+  <section id="tab-cast" role="tabpanel" hidden>
+    <h2>Cast</h2>
+    <p class="lede">Give each character a voice. If a character’s voice changes partway, such as a change of gender, use ⇄ on the line where it happens; the new voice applies from there on and shows here under the character. Renaming a character updates every line; renaming to an existing name merges the two.</p>
+    <div class="row" style="margin-bottom:1rem">
+      <button class="btn" id="loadVoices">Load my voices</button>
+      <button class="btn ghost" id="autoCast">Auto-cast unassigned</button>
+      <button class="btn ghost" id="addChar">Add character</button>
+      <span class="hint" id="voiceCount"></span>
+    </div>
+    <div class="panel tablewrap">
+      <table>
+        <thead><tr><th>Character</th><th>Notes</th><th>Voice</th><th></th><th class="num">Lines</th></tr></thead>
+        <tbody id="castBody"></tbody>
+      </table>
+      <p class="empty" id="castEmpty">Characters appear here after the script is marked up.</p>
+    </div>
+  </section>
+
+  <!-- MIX -->
+  <section id="tab-mix" role="tabpanel" hidden>
+    <h2>Mix</h2>
+    <p class="lede">Render scenes, then export the whole play. WAV joins scenes cleanly with a pause between them; MP3 is a quick straight join.</p>
+    <div class="mixbar">
+      <button class="btn" id="renderAll">Render missing scenes</button>
+      <label class="field"><span>Pause between scenes (s)</span><input type="number" id="gap" min="0" max="10" step="0.5"></label>
+      <button class="btn ghost" id="exportWav">Export WAV</button>
+      <button class="btn ghost" id="exportMp3">Download MP3</button>
+    </div>
+    <div class="panel tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>Scene</th><th class="num">Characters</th><th>Status</th><th></th></tr></thead>
+        <tbody id="mixBody"></tbody>
+      </table>
+      <p class="empty" id="mixEmpty">No scenes yet.</p>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ---------- constants ---------- */
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const MAX_DIALOGUE_CHARS = 9000;   // v4 caps a request at 10,000; keep headroom
+const MAX_VOICES_PER_REQUEST = 10;
+const MARKUP_BATCH = 12000;
+
+/* ---------- adaptation options ---------- */
+const OPTION_DEFS = {
+  script: [
+    { key: 'action', label: 'Stage directions and action', choices: [
+      ['sfx', 'Sound and ambience tags, otherwise drop'],
+      ['narrator', 'Narrator reads them'],
+      ['drop', 'Drop them, dialogue only'] ] },
+    { key: 'tagging', label: 'Performance tags', choices: [
+      ['full', 'Claude tags the whole performance'],
+      ['light', 'Claude, light touch: only where the script implies it'],
+      ['rules', 'Parentheticals only, no Claude'] ] },
+    { key: 'clarity', label: 'Who’s speaking', choices: [
+      ['auto', 'Add names where listeners could get lost'],
+      ['strong', 'Use names often, for big or similar-sounding casts'],
+      ['off', 'Leave as written'] ] }
+  ],
+  prose: [
+    { key: 'narration', label: 'Narration', choices: [
+      ['light', 'Light: scene-setting and bridges only'],
+      ['none', 'None: pure drama'],
+      ['full', 'Full: narrated reading, characters voiced'] ] },
+    { key: 'fidelity', label: 'Dialogue', choices: [
+      ['free', 'Free adaptation: rewrite and invent for radio'],
+      ['faithful', 'Keep original dialogue, add only what’s needed'] ] },
+    { key: 'structure', label: 'Structure', choices: [
+      ['chapters', 'Each chapter is an episode'],
+      ['continuous', 'One continuous play'] ] },
+    { key: 'clarity', label: 'Who’s speaking', choices: [
+      ['auto', 'Add names where listeners could get lost'],
+      ['strong', 'Use names often, for big or similar-sounding casts'],
+      ['off', 'Leave as written'] ] }
+  ]
+};
+const DEFAULT_OPTIONS = Object.fromEntries(Object.values(OPTION_DEFS).flat().map(d => [d.key, d.choices[0][0]]));
+
+const JSON_SHAPE = (summary) => `Return ONLY a JSON object, no prose and no code fences:
+{"characters":[{"name":"NAME","description":"gender, age, voice quality in under 12 words"}],
+ "scenes":[{"heading":"scene heading","lines":[{"speaker":"NAME","text":"line with [tags]"}]}]${summary ? `,
+ "summary":"2-4 sentences: what happens in this passage, who knows what, where things stand"` : ''}}`;
+
+const COMMON_RULES = `- Character names in UPPERCASE, consistent everywhere. Every line has a speaker from the characters list.
+- Use punctuation for performance: ellipses for hesitation, dashes for cut-offs, CAPITALS for stress. When a line is interrupted, end it with a dash and start the next with [interrupting].
+- Character descriptions should help pick a voice: gender, rough age, and qualities like gravelly, bright, posh, weary. Describe the voice the character has when they first appear.
+- If a character's voice should change partway through (they change gender, age dramatically, transform, or take on a sustained disguise), keep the same character name and add "voice_change" to the first line where the new voice applies, describing the new voice the same way: {"speaker":"ORLANDO","text":"...","voice_change":"woman, early 30s, warm and assured"}. Use it only for lasting changes, not a moment of mimicry.`;
+
+function clarityRules(o, verbatim){
+  if(o.clarity === 'off') return '';
+  const how = `Do it the way radio drama does: a character addresses another by name ("Anna, sit down."), a name replaces a pronoun ("Ask Marcus" instead of "Ask him"), an entrance is greeted by name ("Ah, Doctor Vance."), or a reply names who just spoke ("You're wrong, Tom.").`;
+  const amount = o.clarity === 'strong'
+    ? `Name characters often: anchor every speaker by name early in each scene, name characters on every entrance and exit, and keep naming them whenever three or more people are talking or two of them could sound alike. Spread names across lines so it never sounds like a roll call.`
+    : `Add names only where a listener could get lost: a character's first line in a scene, entrances and re-entrances after a gap, scenes with more than three speakers, and exchanges between characters who may sound alike. Most lines need no name. Ease names in gradually as a scene gets busier rather than front-loading them.`;
+  const licence = verbatim
+    ? `\n- This is the one exception to keeping dialogue verbatim: you may add a name as a form of address, swap a pronoun for a name, or add a very short greeting when someone enters. Make no other changes to the words.`
+    : '';
+  return `\nHelping listeners follow who is who:
+- Listeners can't see faces, so names do the work. ${how}
+- ${amount}${licence}`;
+}
+function scriptPrompt(o){
+  const tagging = o.tagging === 'light'
+    ? `- Add audio tags sparingly: only where the script implies a delivery (a parenthetical, an exclamation, a stated emotion, an obvious reaction). Most lines should have no tag.`
+    : `- Add audio tags for delivery where the scene calls for it: emotion ([nervous], [sarcastic], [tender]), volume and pace ([whispers], [shouting], [slowly]), reactions ([laughs], [sighs], [gasps]). Tags are free text. Put a tag where delivery changes, usually one per clause at most; don't tag every sentence.`;
+  const action = {
+    sfx: `- Turn action lines and scene headings into sound and ambience tags such as [rain on a window], [door slams], [footsteps approaching], [busy pub ambience], placed at the start of, or inside, the dialogue line where the sound happens. Put a scene's ambience tag at the start of its first line. Drop action that makes no sound. Never create a narrator.`,
+    narrator: `- A character named NARRATOR reads the action lines and scene headings, lightly trimmed for the ear. Speak headings naturally ("INT. KITCHEN - NIGHT" becomes "The kitchen. Night."). Keep camera directions out. Also add sound and ambience tags (e.g. [door slams], [light rain]) where a sound is obvious. Include NARRATOR in characters with a description like "clear, neutral storyteller".`,
+    drop: `- Drop action lines and scene headings entirely apart from using headings as scene headings. Add no sound effects and no narrator.`
+  }[o.action];
+  return `You turn play and screenplay scripts into performance-ready dialogue for ElevenLabs Eleven v4 Text to Dialogue, which performs inline audio tags written in square brackets.
+
+${JSON_SHAPE(false)}
+
+Rules:
+- Keep the dialogue words verbatim; never add, cut or reword dialogue. You may adjust punctuation for performance.
+${tagging}
+- Turn parentheticals into tags.
+${action}${clarityRules(o, true)}
+${COMMON_RULES}`;
+}
+
+function prosePrompt(o){
+  const fidelity = o.fidelity === 'faithful'
+    ? `- Keep the author's dialogue verbatim wherever it exists. Add new lines only where a listener would otherwise miss something essential (who is present, a key action, a change of place), and keep any added lines brief and in character. Remove dialogue attributions ("she said") since voices now carry them.`
+    : `- Adapt freely for the ear. Rewrite, condense and invent dialogue so a listener follows the story without seeing it: characters react aloud, name each other, mention what they see and hear, and voice what the prose tells us. Keep standout lines from the original where they work aloud.`;
+  const narration = {
+    none: `- There is no narrator. Everything must be carried by dialogue, asides and sound. Interior thoughts become a muttered aside ([quietly, to herself]) or a line to another character.`,
+    light: `- A character named NARRATOR may speak only to set a scene, cover a jump in time or place, or bridge something that can't be dramatised. Keep each narrator line to one to three sentences, and keep narrator lines well under a fifth of all lines. Never have the narrator describe what dialogue or sound can carry. Interior thoughts become a muttered aside ([quietly, to herself]), a line to another character, or, if neither works, a brief narrator line.
+- If you use the narrator, include NARRATOR in characters with a description like "warm, clear storyteller, unhurried".`,
+    full: `- This is a narrated reading with voiced characters, like a full-cast audiobook. A character named NARRATOR reads the narrative prose${o.fidelity === 'faithful' ? ' close to the author’s words, trimming only dialogue attributions and anything the voices now make redundant' : ', tightened for listening'}; characters speak their own dialogue. Split narration into lines of a few sentences each so it interleaves naturally with dialogue.
+- Include NARRATOR in characters with a description like "warm, clear storyteller, unhurried". Tag narrator lines lightly to match the mood ([hushed], [tense]).`
+  }[o.narration];
+  return `You are a radio dramatist adapting prose fiction (novels, short stories, memoir) into an audio drama for ElevenLabs Eleven v4 Text to Dialogue, which performs inline audio tags written in square brackets.
+
+${JSON_SHAPE(true)}
+
+How to adapt:
+${fidelity}
+- Cover every plot event in the passage, in order.${o.narration === 'full' ? '' : ' Cut description that does no story work.'}
+- Keep each character's voice consistent with the source and with earlier parts.
+- Break the passage into scenes where place or time changes.
+${narration}${clarityRules(o, o.fidelity === 'faithful')}
+
+Performance and sound:
+- Add audio tags for delivery where it changes: emotion ([nervous], [bitter], [tender]), volume and pace ([whispers], [shouting], [slowly]), reactions ([laughs], [sighs], [gasps]). Tags are free text; don't tag every sentence.
+- Give each scene an ambience tag at the start of its first line ([wind over moorland], [crowded station platform]) and put sound-effect tags ([door creaks open], [horse whinnies]) inside the line where the sound happens.
+${COMMON_RULES}`;
+}
+
+/* ---------- state ---------- */
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+
+const settings = { anthropicKey:'', claudeModel:'claude-sonnet-5-5', elevenKey:'', elevenModel:'eleven_v4', stability:'', language:'', remember:false, gap:1.5 };
+let project = { title:'', source:'', mode:'script', options:{ ...DEFAULT_OPTIONS }, characters:[], scenes:[], episodes:[] };
+const opts = () => ({ ...DEFAULT_OPTIONS, ...(project.options || {}) });
+let chapterPick = new Set();   // chapter keys ticked in the picker
+let voices = [];
+const audio = {};   // sceneId -> { blobs:[Blob], url }
+let busy = false;
+
+/* ---------- utilities ---------- */
+let toastTimer;
+function toast(msg, err=false){
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, err ? 9000 : 4000);
+}
+function status(msg){ $('#status').textContent = msg || ''; }
+function setBusy(on){
+  busy = on; document.body.classList.toggle('busy', on);
+  document.querySelectorAll('[data-needs-idle]').forEach(b => b.disabled = on);
+  if(!on) status('');
+}
+function download(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function slug(){ return (project.title || 'audio-play').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'audio-play'; }
+const normName = n => String(n || '').trim().toUpperCase();
+
+/* ---------- persistence ---------- */
+function loadSettings(){
+  try { Object.assign(settings, JSON.parse(store.get('radioroom.settings') || '{}')); } catch {}
+  for (const k of ['anthropicKey','claudeModel','elevenKey','elevenModel','stability','language']) $('#'+k).value = settings[k];
+  $('#remember').checked = settings.remember; $('#gap').value = settings.gap;
+}
+function saveSettings(){
+  const s = {...settings};
+  if(!s.remember){ s.anthropicKey = ''; s.elevenKey = ''; }
+  store.set('radioroom.settings', JSON.stringify(s));
+}
+let saveTimer;
+function saveProject(){ clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set('radioroom.project', JSON.stringify(project)), 400); }
+function loadProject(){
+  try { const p = JSON.parse(store.get('radioroom.project') || 'null'); if(p && Array.isArray(p.scenes)) project = normaliseProject(p); } catch {}
+}
+function normaliseProject(p){
+  return {
+    title: p.title || '', source: p.source || '', mode: p.mode === 'prose' ? 'prose' : 'script',
+    options: { ...DEFAULT_OPTIONS, ...(p.options || {}) },
+    characters: (Array.isArray(p.characters) ? p.characters : []).map(c => ({ voiceChanges: [], ...c })),
+    scenes: Array.isArray(p.scenes) ? p.scenes : [],
+    episodes: Array.isArray(p.episodes) ? p.episodes : [],
+    passages: Array.isArray(p.passages) ? p.passages : []
+  };
+}
+
+/* ---------- tabs ---------- */
+function showTab(name){
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+  document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== 'tab-' + name);
+  if(name === 'cast') renderCast();
+  if(name === 'mix') renderMix();
+  store.set('radioroom.tab', name);
+}
+
+/* ---------- reading script files ---------- */
+async function readScriptFile(file){
+  const n = file.name.toLowerCase();
+  if(n.endsWith('.pdf')) return pdfToText(file);
+  const text = await file.text();
+  return n.endsWith('.fdx') ? fdxToText(text) : text;
+}
+async function loadPdfJs(){
+  if(window.pdfjsLib) return;
+  await new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = PDFJS; s.onload = res;
+    s.onerror = () => rej(new Error('The PDF reader could not load. Check your connection, or paste the script as text.'));
+    document.head.appendChild(s);
+  });
+  pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+}
+async function pdfToText(file){
+  await loadPdfJs();
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pages = [];
+  for(let p = 1; p <= pdf.numPages; p++){
+    status(`Reading PDF page ${p} of ${pdf.numPages}…`);
+    const content = await (await pdf.getPage(p)).getTextContent();
+    const lines = []; let cur = '', lastY = null;
+    for(const it of content.items){
+      const y = Math.round(it.transform[5]);
+      if(lastY !== null && Math.abs(y - lastY) > 2){ lines.push(cur); cur = ''; }
+      cur += it.str; lastY = y;
+      if(it.hasEOL){ lines.push(cur); cur = ''; lastY = null; }
+    }
+    if(cur) lines.push(cur);
+    pages.push(lines.join('\n'));
+  }
+  status('');
+  return pages.join('\n\n');
+}
+function fdxToText(xml){
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const out = [];
+  for(const p of doc.querySelectorAll('Content > Paragraph')){
+    const type = p.getAttribute('Type') || '';
+    const t = [...p.querySelectorAll('Text')].map(n => n.textContent).join('').trim();
+    if(!t) continue;
+    if(type === 'Scene Heading' || type === 'Character') out.push('\n' + t.toUpperCase());
+    else if(type === 'Parenthetical') out.push(t.startsWith('(') ? t : '(' + t + ')');
+    else if(type === 'Dialogue') out.push(t);
+    else out.push('\n' + t);
+  }
+  return out.join('\n').trim();
+}
+
+/* ---------- markup with Claude ---------- */
+const HEADING = /^\s*(?:(?:INT|EXT|EST|INT\.?\/EXT|I\/E)[.\s]|\.(?!\.)\S|SCENE\b|ACT\b)/;
+function splitBatches(text, max = MARKUP_BATCH){
+  const scenes = []; let cur = [];
+  for(const l of text.replace(/\r\n?/g, '\n').split('\n')){
+    if(HEADING.test(l) && cur.join('').trim()){ scenes.push(cur.join('\n')); cur = []; }
+    cur.push(l);
+  }
+  if(cur.join('').trim()) scenes.push(cur.join('\n'));
+  const pieces = [];
+  for(const s of scenes){
+    if(s.length <= max){ pieces.push(s); continue; }
+    let buf = '';
+    for(const para of s.split(/\n\s*\n/)){
+      if(buf && buf.length + para.length + 2 > max){ pieces.push(buf); buf = ''; }
+      buf += (buf ? '\n\n' : '') + para;
+    }
+    if(buf) pieces.push(buf);
+  }
+  const batches = []; let b = '';
+  for(const p of pieces){
+    if(b && b.length + p.length + 2 > max){ batches.push(b); b = ''; }
+    b += (b ? '\n\n' : '') + p;
+  }
+  if(b) batches.push(b);
+  return batches;
+}
+
+/* chapters (prose mode) */
+const NUMWORD = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last';
+const CHAPTER_WORD = new RegExp(`^\\s{0,4}(?:chapter|chap\\.|book|part)\\s+(?:\\d+|[ivxlcdm]+|(?:${NUMWORD})(?:[- ](?:${NUMWORD}))?)\\b(?:\\s*[:.\\-–—]?\\s*.{0,80})?$`, 'i');
+const CHAPTER_OTHER = /^\s{0,4}(?:#{1,3}\s+\S.*|(?:prologue|epilogue|interlude|afterword)\b(?:\s*[:.\-–—]?\s*.{0,80})?|\d{1,3}\.?)\s*$/i;
+const CHAPTER_ROMAN = /^\s{0,4}[IVXLCDM]{1,7}\.?\s*$/;
+const CHAPTER = { test: l => CHAPTER_WORD.test(l) || CHAPTER_OTHER.test(l) || CHAPTER_ROMAN.test(l) };
+function findChapters(text){
+  if(opts().structure === 'continuous' && text.trim()) return [{ title: project.title || 'Full story', text: text.trim(), key: 'all', index: 0 }];
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  const marks = [];
+  lines.forEach((l, i) => {
+    if(!CHAPTER.test(l)) return;
+    const prev = i === 0 || !lines[i - 1].trim(), next = i === lines.length - 1 || !lines[i + 1].trim() || lines[i + 1].trim().length < 80;
+    if(prev && next) marks.push(i);   // a heading sits on its own line
+  });
+  const chapters = [];
+  const push = (title, body) => { if(body.trim().length > 200) chapters.push({ title, text: body.trim() }); };
+  if(!marks.length){ push(project.title || 'Story', text); }
+  else {
+    const pre = lines.slice(0, marks[0]).join('\n');
+    if(pre.trim().length > 1500) push('Opening', pre);
+    marks.forEach((m, k) => {
+      let title = lines[m].replace(/^#+\s*/, '').trim();
+      let start = m + 1;
+      // keep a short subtitle that follows the heading ("Chapter 3" / "The Storm")
+      let sub = start; while(sub < lines.length && sub < m + 3 && !lines[sub].trim()) sub++;
+      const st = (lines[sub] || '').trim();
+      const endsSub = sub + 1 >= lines.length || !lines[sub + 1].trim();
+      if(st && st.length < 60 && endsSub && !/[.!?,;"”’]$/.test(st) && !CHAPTER.test(st) && (marks[k + 1] ?? lines.length) > sub){ title += ': ' + st; start = sub + 1; }
+      const body = lines.slice(start, marks[k + 1] ?? lines.length).join('\n');
+      push(title, k === 0 && pre.trim().length <= 1500 ? pre + '\n\n' + body : body);
+    });
+  }
+  return chapters.map((c, i) => ({ ...c, key: `${i}:${c.title.toLowerCase()}`, index: i }));
+}
+function splitParagraphs(text, max = MARKUP_BATCH){
+  const out = []; let buf = '';
+  for(const para of text.split(/\n\s*\n/)){
+    if(buf && buf.length + para.length + 2 > max){ out.push(buf); buf = ''; }
+    if(para.length > max){ for(let i = 0; i < para.length; i += max) out.push(para.slice(i, i + max)); continue; }
+    buf += (buf ? '\n\n' : '') + para;
+  }
+  if(buf) out.push(buf);
+  return out;
+}
+
+async function callClaude(system, user){
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': settings.anthropicKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({ model: settings.claudeModel, max_tokens: 16000, system, messages: [{ role: 'user', content: user }] })
+  });
+  const data = await r.json().catch(() => null);
+  if(!r.ok) throw new Error(`Claude returned ${r.status}: ${data?.error?.message || r.statusText}`);
+  if(data.stop_reason === 'max_tokens'){ const e = new Error('too long'); e.tooLong = true; throw e; }
+  const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').replace(/```json|```/g, '');
+  const a = text.indexOf('{'), z = text.lastIndexOf('}');
+  try { return JSON.parse(text.slice(a, z + 1)); }
+  catch { throw new Error('Claude replied with something that isn’t valid JSON. Try again, or try a different model.'); }
+}
+function similarVoices(){
+  if(opts().clarity === 'off') return '';
+  const groups = new Map();
+  for(const c of project.characters){
+    if(!c.voiceId || c.name === 'NARRATOR') continue;
+    const v = voices.find(v => v.id === c.voiceId);
+    const key = v && (v.labels.gender || v.labels.age) ? `${v.labels.gender || '?'}|${(v.labels.age || '?').replace(/_/g, ' ')}` : 'id:' + c.voiceId;
+    if(!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(c.name);
+  }
+  const alike = [...groups.values()].filter(g => g.length > 1).map(g => g.join(' and '));
+  return alike.length ? `These characters have similar-sounding voices, so take extra care to name them: ${alike.join('; ')}.\n\n` : '';
+}
+function knownCast(chars){ return (chars.length ? `Characters so far (reuse these exact names): ${chars.map(c => c.name).join(', ')}\n\n` : '') + similarVoices(); }
+function mergeCharacters(into, list){
+  for(const c of list || []){
+    const name = normName(c.name); if(!name) continue;
+    const ex = into.find(x => x.name === name);
+    if(!ex) into.push({ name, description: c.description || '', voiceId: '', voiceChanges: [] });
+    else if((c.description || '').length > (ex.description || '').length) ex.description = c.description;
+  }
+}
+function toScenes(list, episodeId){
+  return (list || []).map(s => ({
+    id: uid(), episodeId, heading: s.heading || '',
+    lines: (s.lines || []).filter(l => l && l.text).map(l => ({ id: uid(), speaker: normName(l.speaker), text: String(l.text), ...(l.voice_change ? { voiceHint: String(l.voice_change) } : {}) }))
+  })).filter(s => s.lines.length);
+}
+function needClaudeKey(){
+  if(settings.anthropicKey) return true;
+  showTab('keys'); $('#anthropicKey').focus(); toast('Add your Anthropic API key first.', true); return false;
+}
+function ensureSpeakers(){
+  for(const s of project.scenes) for(const l of s.lines)
+    if(l.speaker && !project.characters.some(c => c.name === l.speaker)) project.characters.push({ name: l.speaker, description: '', voiceId: '', voiceChanges: [] });
+  for(const c of project.characters) c.voiceChanges ||= [];
+  // turn Claude's voice_change hints into voice changes that need casting
+  let added = 0;
+  for(const s of project.scenes) for(const l of s.lines){
+    if(!l.voiceHint) continue;
+    const c = project.characters.find(c => c.name === l.speaker);
+    if(c && !c.voiceChanges.some(v => v.lineId === l.id || v.sceneId === s.id)){ c.voiceChanges.push({ id: uid(), sceneId: s.id, lineId: l.id, voiceId: '', note: l.voiceHint }); added++; }
+    delete l.voiceHint;
+  }
+  // drop changes whose scene no longer exists
+  const sceneIds = new Set(project.scenes.map(s => s.id));
+  for(const c of project.characters) c.voiceChanges = c.voiceChanges.filter(v => sceneIds.has(v.sceneId));
+  if(added) setTimeout(() => toast(`Claude flagged ${added} voice change(s), such as a character changing gender. Cast them in step 3.`), 4200);
+}
+
+/* play / screenplay: mark up the whole script */
+const EXTENSION = /\s*\((?:V\.?O\.?|O\.?S\.?|O\.?C\.?|CONT['’]?D|CONTINUING|FILTERED|PRE-?LAP|INTO PHONE|ON PHONE)\)/gi;
+const TRANSITION = /^(?:FADE (?:IN|OUT|TO)|CUT TO|SMASH CUT|DISSOLVE TO|MATCH CUT|THE END|END OF|INTERCUT)\b|TO:$/;
+const parensToTags = t => t.replace(/\(([^)]{1,60})\)/g, (_, x) => '[' + x.trim().toLowerCase() + ']');
+function headingToSpeech(h){
+  const body = h.replace(/^\s*\.(?!\.)/, '').replace(/^(?:INT\.?\/EXT\.?|INT|EXT|EST|I\/E)[.\s]+/i, '');
+  return body.split(/\s+[-–—]\s+/).map(p => p.trim().toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())).filter(Boolean).join('. ') + '.';
+}
+function parseScriptLocally(text, action){
+  const scenes = []; let cur = null, speaker = null, buf = [], lastWasAction = false;
+  const scene = () => cur || (cur = { heading: '', lines: [] }, scenes.push(cur), cur);
+  const flush = () => { if(speaker && buf.length) scene().lines.push({ speaker, text: buf.join(' ') }); speaker = null; buf = []; };
+  const narrate = t => {
+    if(action !== 'narrator') return;
+    const s = scene(), last = s.lines[s.lines.length - 1];
+    if(lastWasAction && last && last.speaker === 'NARRATOR') last.text += ' ' + t;
+    else s.lines.push({ speaker: 'NARRATOR', text: t });
+    lastWasAction = true;
+  };
+  for(const raw of text.replace(/\r\n?/g, '\n').split('\n')){
+    const t = raw.trim();
+    if(!t){ flush(); lastWasAction = false; continue; }
+    if(HEADING.test(raw)){
+      flush(); cur = { heading: t.replace(/^\.(?!\.)/, ''), lines: [] }; scenes.push(cur);
+      if(action === 'narrator') { narrate(headingToSpeech(t)); lastWasAction = false; }
+      continue;
+    }
+    if(speaker){ buf.push(/^\(.*\)$/.test(t) ? '[' + t.slice(1, -1).trim().toLowerCase() + ']' : parensToTags(t)); continue; }
+    if(TRANSITION.test(t)) continue;
+    const cue = t.replace(EXTENSION, '').replace(/\s*\^$/, '').trim();
+    if(/^[A-Z][A-Z0-9 .'’\-]{0,30}$/.test(cue) && /[A-Z]{2}/.test(cue) && !/[.]$/.test(cue)){ speaker = cue; lastWasAction = false; continue; }
+    const inline = t.match(/^([A-Z][A-Z .'’\-]{1,30}?)\s*[:.]\s+(.+)$/);
+    if(inline && /[A-Z]{2}/.test(inline[1])){ scene().lines.push({ speaker: inline[1].trim(), text: parensToTags(inline[2]) }); lastWasAction = false; continue; }
+    narrate(t);
+  }
+  flush();
+  return scenes.filter(s => s.lines.length);
+}
+
+async function markupScript(){
+  const text = project.source.trim();
+  if(!text) return toast('Paste or open a script first.', true);
+  const o = opts();
+  if(o.tagging === 'rules'){
+    if(project.scenes.length && !confirm('Replace the current marked-up script and its audio?')) return;
+    const parsed = parseScriptLocally(text, o.action === 'narrator' ? 'narrator' : 'drop');
+    if(!parsed.length) return toast('No dialogue found. Character names need to be in capitals, on their own line or as “NAME:”.', true);
+    const oldVoices = Object.fromEntries(project.characters.map(c => [c.name, c.voiceId]));
+    for(const id in audio) dropAudio(id);
+    project.scenes = toScenes(parsed, null); project.episodes = []; project.passages = [];
+    project.characters = [...new Set(project.scenes.flatMap(s => s.lines.map(l => l.speaker)))].map(name => ({ name, description: '', voiceId: oldVoices[name] || '' }));
+    saveProject(); renderScript(); $('#sourceBox').open = false;
+    return toast(`Parsed ${project.scenes.length} scenes and ${project.characters.length} characters without Claude.${o.action === 'sfx' ? ' Sound tags need Claude, so action lines were dropped.' : ''}`);
+  }
+  if(!needClaudeKey()) return;
+  if(project.scenes.length && !confirm('Replace the current marked-up script and its audio?')) return;
+
+  const queue = splitBatches(text);
+  const chars = [], scenes = [], newPassages = [];
+  let done = 0, failure = null;
+  setBusy(true);
+  while(queue.length){
+    const batch = queue.shift();
+    status(`Marking up part ${done + 1} of ${done + queue.length + 1}…`);
+    try {
+      const cont = done ? 'This continues the script. If it begins partway through a scene, give that scene the heading "(continued)".\n\n' : '';
+      const res = await callClaude(scriptPrompt(opts()), `${knownCast(chars)}${cont}<source_script>\n${batch}\n<\/source_script>`);
+      mergeCharacters(chars, res.characters);
+      const pid = uid(); newPassages.push({ id: pid, text: batch });
+      scenes.push(...toScenes(res.scenes, null).map(s => ({ ...s, passageId: pid })));
+      done++;
+    } catch(e){
+      if(e.tooLong && batch.length > 2000){ queue.unshift(...splitBatches(batch, Math.ceil(batch.length / 2) + 200)); continue; }
+      failure = e; break;
+    }
+  }
+  setBusy(false);
+  if(!scenes.length) return toast(failure ? failure.message : 'Claude found no dialogue in that script.', true);
+
+  const oldVoices = Object.fromEntries(project.characters.map(c => [c.name, c.voiceId]));
+  for(const c of chars) c.voiceId = oldVoices[c.name] || '';
+  for(const id in audio) dropAudio(id);
+  for(const c of chars) c.voiceChanges = [];
+  project.characters = chars; project.scenes = scenes; project.episodes = []; project.passages = newPassages;
+  ensureSpeakers(); saveProject(); renderScript();
+  $('#sourceBox').open = false;
+  if(failure) toast(`Stopped after ${done} part(s): ${failure.message} The finished scenes are kept.`, true);
+  else toast(`Marked up ${scenes.length} scenes with ${chars.length} characters. Next: cast the voices.`);
+}
+
+/* novel / story: adapt chapters into episodes */
+async function adaptChapters(){
+  if(!project.source.trim()) return toast('Paste or open a story first.', true);
+  const chapters = findChapters(project.source).filter(c => opts().structure === 'continuous' || chapterPick.has(c.key));
+  if(!chapters.length) return toast('Tick at least one chapter to adapt.', true);
+  if(!needClaudeKey()) return;
+  const redo = chapters.filter(c => project.episodes.some(e => e.key === c.key));
+  if(redo.length && !confirm(`${redo.length} of these chapter(s) are already adapted. Replace them and their audio?`)) return;
+  if(project.scenes.some(s => !s.episodeId)){
+    if(!confirm('This project holds a marked-up play script. Adapting chapters will replace it. Continue?')) return;
+    for(const s of project.scenes) dropAudio(s.id);
+    project.scenes = []; project.episodes = [];
+  }
+
+  setBusy(true);
+  let made = 0, failure = null;
+  for(const [n, ch] of chapters.entries()){
+    // story so far comes from the nearest earlier adapted episode
+    const before = project.episodes.filter(e => e.index < ch.index && e.summary).sort((a, b) => b.index - a.index)[0];
+    let summary = before ? before.summary : '';
+    const queue = splitParagraphs(ch.text);
+    const scenes = []; let part = 0;
+    const epId = project.episodes.find(e => e.key === ch.key)?.id || uid();
+    try {
+      while(queue.length){
+        const batch = queue.shift(); part++;
+        status(`Adapting ${ch.title} (${n + 1} of ${chapters.length})${queue.length || part > 1 ? `, part ${part} of ${part + queue.length}` : ''}…`);
+        const user = `${knownCast(project.characters)}${summary ? `Story so far: ${summary}\n\n` : ''}`
+          + `Episode: ${ch.title}${part > 1 ? ' (continued from the previous part of this chapter; carry on without re-introducing the scene unless it changes)' : ''}\n\n<source_text>\n${batch}\n<\/source_text>`;
+        let res;
+        try { res = await callClaude(prosePrompt(opts()), user); }
+        catch(e){
+          if(e.tooLong && batch.length > 2000){ queue.unshift(...splitParagraphs(batch, Math.ceil(batch.length / 2) + 200)); part--; continue; }
+          throw e;
+        }
+        mergeCharacters(project.characters, res.characters);
+        const pid = uid(); (project.passages ||= []).push({ id: pid, text: batch });
+        scenes.push(...toScenes(res.scenes, epId).map(s => ({ ...s, passageId: pid })));
+        if(res.summary) summary = (summary && part > 1 ? summary + ' ' : '') + res.summary;
+      }
+    } catch(e){ failure = `${ch.title}: ${e.message}`; break; }
+
+    // swap the episode in, in chapter order
+    for(const s of project.scenes.filter(s => s.episodeId === epId)) dropAudio(s.id);
+    project.episodes = project.episodes.filter(e => e.key !== ch.key);
+    project.episodes.push({ id: epId, key: ch.key, index: ch.index, title: ch.title, summary: summary.slice(-1200) });
+    project.episodes.sort((a, b) => a.index - b.index);
+    const byEp = {}; for(const s of project.scenes) if(s.episodeId !== epId) (byEp[s.episodeId] ||= []).push(s);
+    byEp[epId] = scenes;
+    project.scenes = project.episodes.flatMap(e => byEp[e.id] || []);
+    prunePassages();
+    chapterPick.delete(ch.key);
+    made++;
+    ensureSpeakers(); saveProject(); renderScript(); renderChapters();
+  }
+  setBusy(false);
+  if(made) $('#sourceBox').open = false;
+  if(failure) toast(`Stopped at ${failure} ${made ? `${made} episode(s) were adapted and kept.` : ''}`, true);
+  else toast(`Adapted ${made} episode(s). Next: cast any new voices.`);
+}
+
+function markup(){ return project.mode === 'prose' ? adaptChapters() : markupScript(); }
+
+/* source panel */
+function applyMode(){
+  const prose = project.mode === 'prose';
+  document.querySelectorAll('input[name=mode]').forEach(r => r.checked = r.value === project.mode);
+  renderOptions();
+  $('#source').placeholder = prose
+    ? 'Paste a novel or story here, or open a .txt, .md or .pdf file. Chapter headings like “Chapter 3” or “III” split it into episodes.'
+    : 'Paste a play or screenplay here, or open a .txt, .fountain, .fdx or .pdf file.';
+  const o = opts();
+  $('#markupBtn').textContent = prose ? (o.structure === 'continuous' ? 'Adapt the story' : 'Adapt selected chapters')
+    : (o.tagging === 'rules' ? 'Parse script' : 'Mark up with Claude');
+  $('#chapterBox').hidden = !prose;
+  $('#scriptEmpty').innerHTML = prose
+    ? 'Paste a story above, tick the chapters you want, and choose <strong>Adapt selected chapters</strong>. Each chapter comes back as an editable episode.'
+    : 'Paste a script above and choose <strong>Mark up with Claude</strong>. Each scene comes back as editable lines with performance and sound tags.';
+  if(prose) renderChapters();
+}
+function renderOptions(){
+  const box = $('#options'); box.innerHTML = '';
+  for(const d of OPTION_DEFS[project.mode]){
+    if(d.key === 'clarity' && project.mode === 'script' && opts().tagging === 'rules') continue;
+    const lab = document.createElement('label'); lab.className = 'field';
+    lab.innerHTML = '<span></span><select></select>';
+    lab.querySelector('span').textContent = d.label;
+    const sel = lab.querySelector('select');
+    for(const [v, t] of d.choices){ const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
+    sel.value = opts()[d.key];
+    sel.addEventListener('change', () => {
+      project.options = { ...opts(), [d.key]: sel.value }; saveProject();
+      store.set('radioroom.lastOptions', JSON.stringify(project.options));
+      if(d.key === 'structure') chapterPick = new Set();
+      applyMode();
+      if(d.key === 'structure') pickChapters('new');
+    });
+    box.appendChild(lab);
+  }
+  const o = opts();
+  $('#modeNote').textContent = project.mode === 'prose'
+    ? 'Settings apply the next time you adapt. Already adapted episodes keep their old version until you adapt them again.'
+    : (o.tagging === 'rules' ? 'Parses character names, dialogue and parentheticals in the browser. Character cues need to be in capitals.' : 'Settings apply the next time you mark up the script.');
+}
+function renderChapters(){
+  if(project.mode !== 'prose') return;
+  const chapters = project.source.trim() ? findChapters(project.source) : [];
+  const keys = new Set(chapters.map(c => c.key));
+  for(const k of [...chapterPick]) if(!keys.has(k)) chapterPick.delete(k);
+  const box = $('#chapters'); box.innerHTML = '';
+  for(const c of chapters){
+    const ep = project.episodes.find(e => e.key === c.key);
+    const row = document.createElement('label'); row.className = 'chap';
+    row.innerHTML = `<input type="checkbox"><span class="t"></span><span class="c">${c.text.length.toLocaleString()} chars</span><span class="s${ep ? ' done' : ''}">${ep ? 'Adapted' : 'Not adapted'}</span>`;
+    row.querySelector('.t').textContent = c.title;
+    const cb = row.querySelector('input'); cb.checked = chapterPick.has(c.key);
+    cb.addEventListener('change', () => { cb.checked ? chapterPick.add(c.key) : chapterPick.delete(c.key); updateChapterCount(chapters); });
+    box.appendChild(row);
+  }
+  box.hidden = !chapters.length;
+  updateChapterCount(chapters);
+}
+function updateChapterCount(chapters){
+  if(!chapters.length){ $('#chapterCount').textContent = 'Paste a story to see its chapters'; return; }
+  const picked = chapters.filter(c => chapterPick.has(c.key));
+  const chars = picked.reduce((n, c) => n + c.text.length, 0);
+  const continuous = opts().structure === 'continuous';
+  document.querySelectorAll('.chapters-head .link').forEach(b => b.hidden = continuous);
+  $('#chapterCount').textContent = continuous
+    ? `Whole story as one play (${chapters[0].text.length.toLocaleString()} chars)`
+    : `${chapters.length} chapter${chapters.length > 1 ? 's' : ''} found · ${picked.length} selected${picked.length ? ` (${chars.toLocaleString()} chars)` : ''}`;
+}
+function pickChapters(which){
+  const chapters = findChapters(project.source);
+  chapterPick = new Set(which === 'none' ? [] : chapters.filter(c => which === 'all' || !project.episodes.some(e => e.key === c.key)).map(c => c.key));
+  renderChapters();
+}
+/* ---------- script view ---------- */
+function highlight(t){ return esc(t).replace(/\[[^\]\n]*\]/g, m => `<mark>${m}</mark>`); }
+function sceneStats(scene){
+  const chars = scene.lines.reduce((n, l) => n + l.text.trim().length, 0);
+  return `${scene.lines.length} lines, ${chars.toLocaleString()} characters`;
+}
+function renderScript(){
+  $('#title').value = project.title || '';
+  const wrap = $('#scenes'); wrap.innerHTML = '';
+  $('#scriptEmpty').hidden = !!project.scenes.length;
+  $('#tagkey').hidden = !project.scenes.length;
+  if(!project.episodes.length){ project.scenes.forEach((s, i) => wrap.appendChild(sceneEl(s, i))); return; }
+  let n = 0;
+  for(const ep of project.episodes){
+    const scenes = project.scenes.filter(s => s.episodeId === ep.id);
+    const sec = document.createElement('section'); sec.className = 'episode'; sec.id = 'ep-' + ep.id;
+    sec.innerHTML = `<header class="episode-head"><h3></h3><span class="scene-meta">${scenes.length} scene${scenes.length === 1 ? '' : 's'}</span>
+      <button class="btn ghost small" data-needs-idle>Render episode</button>
+      <button class="icon" title="Remove episode" aria-label="Remove episode">✕</button></header>`;
+    sec.querySelector('h3').textContent = ep.title;
+    const [renderBtn, delBtn] = sec.querySelectorAll('button');
+    renderBtn.disabled = busy;
+    renderBtn.addEventListener('click', () => renderMany(scenes, ep.title));
+    delBtn.addEventListener('click', () => {
+      if(!confirm(`Remove the episode “${ep.title}” and its audio? The chapter stays in your source.`)) return;
+      for(const s of scenes) dropAudio(s.id);
+      project.scenes = project.scenes.filter(s => s.episodeId !== ep.id);
+      project.episodes = project.episodes.filter(e => e !== ep);
+      saveProject(); renderScript(); renderChapters();
+    });
+    for(const s of scenes) sec.appendChild(sceneEl(s, n++));
+    wrap.appendChild(sec);
+  }
+}
+function speakerSelect(current, onChange){
+  const sel = document.createElement('select'); sel.className = 'speaker'; sel.setAttribute('aria-label', 'Speaker');
+  const names = project.characters.map(c => c.name);
+  if(current && !names.includes(current)) names.unshift(current);
+  for(const n of names){ const o = document.createElement('option'); o.value = o.textContent = n; sel.appendChild(o); }
+  sel.value = current; sel.addEventListener('change', () => onChange(sel.value));
+  return sel;
+}
+function sceneEl(scene, i){
+  const el = document.createElement('article'); el.className = 'scene'; el.id = 'scene-' + scene.id;
+  el.innerHTML = `<header class="scene-head"><span class="scene-num">${i + 1}</span>
+    <input class="scene-title" aria-label="Scene heading"><span class="scene-meta"></span>
+    <button class="icon" title="Delete scene" aria-label="Delete scene">✕</button></header>
+    <div class="lines"></div>
+    <div class="rescript" hidden></div>
+    <div class="scene-foot"><button class="btn ghost small add">Add line</button><button class="btn ghost small redo" data-needs-idle>Re-script</button><button class="btn ghost small undo" hidden>Undo re-script</button><button class="btn small render" data-needs-idle>Render scene</button><span class="audio-slot"></span></div>`;
+  const title = el.querySelector('.scene-title'); title.value = scene.heading;
+  title.addEventListener('input', () => { scene.heading = title.value; saveProject(); });
+  el.querySelector('.scene-head .icon').addEventListener('click', () => {
+    if(!confirm(`Delete scene ${i + 1}?`)) return;
+    dropAudio(scene.id); project.scenes = project.scenes.filter(s => s !== scene); saveProject(); renderScript();
+  });
+  const lines = el.querySelector('.lines');
+  scene.lines.forEach(l => lines.appendChild(lineEl(scene, l)));
+  el.querySelector('.add').addEventListener('click', () => {
+    const last = scene.lines[scene.lines.length - 1];
+    const l = { id: uid(), speaker: last ? last.speaker : (project.characters[0]?.name || ''), text: '' };
+    scene.lines.push(l); const row = lineEl(scene, l); lines.appendChild(row); row.querySelector('textarea').focus();
+    sceneChanged(scene);
+  });
+  el.querySelector('.render').addEventListener('click', () => renderOne(scene));
+  el.querySelector('.render').disabled = busy;
+  el.querySelector('.redo').disabled = busy;
+  el.querySelector('.redo').addEventListener('click', () => openRescript(scene, el));
+  const undo = el.querySelector('.undo');
+  undo.hidden = !scene.previous;
+  undo.addEventListener('click', () => undoRescript(scene));
+  updateSceneFoot(scene, el);
+  return el;
+}
+/* ---------- re-script one scene ---------- */
+function prunePassages(){
+  const used = new Set(project.scenes.map(s => s.passageId).filter(Boolean));
+  project.passages = (project.passages || []).filter(p => used.has(p.id));
+}
+function openRescript(scene, el){
+  const box = el.querySelector('.rescript');
+  if(!box.hidden){ box.hidden = true; return; }
+  const passage = (project.passages || []).find(p => p.id === scene.passageId);
+  box.innerHTML = `<label class="field"><span>Direction for Claude (optional)</span>
+      <textarea class="plain" rows="2" placeholder="e.g. more tension, let Beth do the talking, cut the speech about the war"></textarea></label>
+    <div class="row">
+      <label class="check-inline"><input type="radio" name="from-${scene.id}" value="source"${passage ? ' checked' : ' disabled'}> Start fresh from the source text</label>
+      <label class="check-inline"><input type="radio" name="from-${scene.id}" value="current"${passage ? '' : ' checked'}> Rework my edited version</label>
+      <span class="spacer"></span>
+      <button class="btn ghost small cancel">Cancel</button>
+      <button class="btn small go" data-needs-idle>Re-script scene</button>
+    </div>
+    <p class="hint">Uses the current settings in the Source panel. ${passage ? '' : 'This scene has no stored source text, so Claude works from the edited version. '}You can undo afterwards.</p>`;
+  box.hidden = false;
+  box.querySelector('textarea').focus();
+  box.querySelector('.cancel').addEventListener('click', () => box.hidden = true);
+  box.querySelector('.go').addEventListener('click', () => {
+    const from = box.querySelector(`input[name="from-${scene.id}"]:checked`).value;
+    rescript(scene, box.querySelector('textarea').value.trim(), from === 'source' ? passage : null);
+  });
+}
+async function rescript(scene, direction, passage){
+  if(busy || !needClaudeKey()) return;
+  const idx = project.scenes.indexOf(scene);
+  const prev = project.scenes[idx - 1], next = project.scenes[idx + 1];
+  const asText = lines => lines.map(l => `${l.speaker}: ${l.text}`).join('\n');
+  const prose = project.mode === 'prose';
+  const o = opts();
+  const system = prose ? prosePrompt(o) : scriptPrompt({ ...o, tagging: o.tagging === 'rules' ? 'light' : o.tagging });
+  const ep = project.episodes.find(e => e.id === scene.episodeId);
+  const before = ep ? project.episodes.filter(e => e.index < ep.index && e.summary).pop() : null;
+  const user = knownCast(project.characters)
+    + (before ? `Story so far: ${before.summary}\n\n` : '')
+    + `You are re-scripting ONE scene, scene ${idx + 1}${scene.heading ? `, “${scene.heading}”` : ''}. Return the usual JSON. "scenes" normally holds just this scene, but may hold two or three if the material clearly splits. Leave out "summary".\n\n`
+    + (prev ? `The previous scene ends:\n${asText(prev.lines.slice(-3))}\n\n` : '')
+    + (next ? `The next scene begins:\n${asText(next.lines.slice(0, 2))}\n\n` : '')
+    + (passage
+        ? `Script this scene again from the source. The scene is one part of this source passage; script only the part that the current version below covers, and don't repeat what the neighbouring scenes cover.\n\n<${prose ? 'source_text' : 'source_script'}>\n${passage.text}\n<\/${prose ? 'source_text' : 'source_script'}>\n\n`
+        : `Rework the current version below.\n\n`)
+    + `<current_scene>\n${asText(scene.lines)}\n</current_scene>`
+    + (direction ? `\n\nDirector's note for this scene, which takes priority over the general rules where they conflict: ${direction}` : '');
+
+  setBusy(true); status(`Re-scripting scene ${idx + 1}…`);
+  try {
+    const res = await callClaude(system, user);
+    const fresh = toScenes(res.scenes, scene.episodeId).map(s => ({ ...s, passageId: scene.passageId }));
+    if(!fresh.length) throw new Error('Claude returned no lines for this scene.');
+    mergeCharacters(project.characters, res.characters);
+    // the first new scene keeps this scene's id so voice changes and its place stay put
+    const first = fresh[0];
+    scene.previous = { heading: scene.heading, lines: scene.lines, extras: [] };
+    scene.heading = first.heading || scene.heading; scene.lines = first.lines;
+    const extra = fresh.slice(1);
+    project.scenes.splice(idx + 1, 0, ...extra);
+    scene.extras = extra.map(s => s.id);
+    // re-anchor voice changes in this scene to the character's first new line
+    for(const c of project.characters) for(const ch of c.voiceChanges || []){
+      if(ch.sceneId !== scene.id) continue;
+      const l = scene.lines.find(l => l.speaker === c.name); ch.lineId = l ? l.id : '';
+    }
+    dropAudio(scene.id);
+    ensureSpeakers(); saveProject(); renderScript(); renderCast();
+    toast(`Scene ${idx + 1} re-scripted${extra.length ? ` into ${extra.length + 1} scenes` : ''}. Undo is under the scene.`);
+  } catch(e){ toast(e.tooLong ? 'Claude ran out of room on this scene. Try a shorter direction or rework the edited version.' : e.message, true); }
+  setBusy(false);
+}
+function undoRescript(scene){
+  if(!scene.previous) return;
+  // swap the two versions, including any extra scenes the re-script split off, so undo can be undone
+  const ids = new Set(scene.extras || []);
+  const current = { heading: scene.heading, lines: scene.lines, extras: project.scenes.filter(s => ids.has(s.id)) };
+  for(const id of ids) dropAudio(id);
+  project.scenes = project.scenes.filter(s => !ids.has(s.id));
+  const { heading, lines, extras = [] } = scene.previous;
+  scene.heading = heading; scene.lines = lines;
+  project.scenes.splice(project.scenes.indexOf(scene) + 1, 0, ...extras);
+  scene.extras = extras.map(s => s.id);
+  scene.previous = current;
+  dropAudio(scene.id); saveProject(); renderScript();
+  toast('Restored the earlier version. Undo again to switch back.');
+}
+
+function lineEl(scene, line){
+  const row = document.createElement('div'); row.className = 'line';
+  const sel = speakerSelect(line.speaker, v => { line.speaker = v; sceneChanged(scene); });
+  const ed = document.createElement('div'); ed.className = 'editor';
+  const hl = document.createElement('div'); hl.className = 'hl'; hl.setAttribute('aria-hidden', 'true');
+  const ta = document.createElement('textarea'); ta.value = line.text; ta.setAttribute('aria-label', 'Line text');
+  const sync = () => { hl.innerHTML = highlight(ta.value) + '\n'; };
+  ta.addEventListener('input', () => { line.text = ta.value; sync(); sceneChanged(scene); });
+  sync(); ed.append(hl, ta);
+  const acts = document.createElement('div'); acts.className = 'line-actions';
+  acts.innerHTML = `<button class="icon vc" title="Change this character's voice from this line on" aria-label="Change this character's voice from this line on">⇄</button><button class="icon ins" title="Insert line below" aria-label="Insert line below">+</button><button class="icon del" title="Delete line" aria-label="Delete line">✕</button>`;
+  acts.querySelector('.vc').addEventListener('click', () => addVoiceChange(scene, line));
+  acts.querySelector('.ins').addEventListener('click', () => {
+    const l = { id: uid(), speaker: line.speaker, text: '' };
+    scene.lines.splice(scene.lines.indexOf(line) + 1, 0, l);
+    const nr = lineEl(scene, l); row.after(nr); nr.querySelector('textarea').focus(); sceneChanged(scene);
+  });
+  acts.querySelector('.del').addEventListener('click', () => {
+    scene.lines = scene.lines.filter(x => x !== line); row.remove(); sceneChanged(scene);
+  });
+  row.append(sel, ed, acts);
+  const owner = project.characters.find(c => (c.voiceChanges || []).some(v => v.lineId === line.id));
+  if(owner){
+    const ch = owner.voiceChanges.find(v => v.lineId === line.id);
+    const v = voices.find(v => v.id === ch.voiceId);
+    const chip = document.createElement('button'); chip.className = 'vc-chip' + (ch.voiceId ? '' : ' needs');
+    chip.textContent = `${owner.name}'s voice changes here: ${v ? v.name : ch.voiceId ? 'saved voice' : 'needs a voice'}${ch.note ? ` (${ch.note})` : ''}`;
+    chip.addEventListener('click', () => showTab('cast'));
+    row.prepend(chip);
+  }
+  return row;
+}
+function sceneChanged(scene){
+  dropAudio(scene.id); saveProject();
+  updateSceneFoot(scene);
+}
+function updateSceneFoot(scene, el = document.getElementById('scene-' + scene.id)){
+  if(!el) return;
+  el.querySelector('.scene-meta').textContent = sceneStats(scene);
+  const slot = el.querySelector('.audio-slot'); slot.innerHTML = '';
+  if(audio[scene.id]){ const a = document.createElement('audio'); a.controls = true; a.preload = 'none'; a.src = audio[scene.id].url; slot.appendChild(a); }
+  if(!$('#tab-mix').hidden) renderMix();
+}
+
+/* ---------- cast ---------- */
+async function loadVoices(){
+  if(!settings.elevenKey){ showTab('keys'); $('#elevenKey').focus(); return toast('Add your ElevenLabs API key to load voices.', true); }
+  status('Loading voices…');
+  try {
+    const r = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': settings.elevenKey } });
+    const d = await r.json().catch(() => null);
+    if(!r.ok) throw new Error(`ElevenLabs returned ${r.status}: ${elevenError(d) || r.statusText}`);
+    voices = (d.voices || []).map(v => ({ id: v.voice_id, name: v.name, preview: v.preview_url, labels: v.labels || {}, category: v.category || '' }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    store.set('radioroom.voices', JSON.stringify(voices));
+    toast(`Loaded ${voices.length} voices.`);
+  } catch(e){ toast(e.message, true); }
+  status(''); renderCast();
+}
+function voiceLabel(v){
+  const L = v.labels; const bits = [L.gender, (L.age || '').replace(/_/g, ' '), L.accent].filter(Boolean);
+  return v.name + (bits.length ? ` — ${bits.join(', ')}` : '');
+}
+function renderCast(){
+  const body = $('#castBody'); body.innerHTML = '';
+  $('#castEmpty').hidden = !!project.characters.length;
+  $('#voiceCount').textContent = voices.length ? `${voices.length} voices available` : 'No voices loaded yet';
+  const counts = {};
+  for(const s of project.scenes) for(const l of s.lines) counts[l.speaker] = (counts[l.speaker] || 0) + 1;
+  let previewEl = null;
+  for(const c of project.characters){
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><input type="text" class="name" aria-label="Character name"></td><td class="desc"></td><td><select aria-label="Voice for ${esc(c.name)}"></select></td><td><button class="btn ghost small">Preview</button></td><td class="num">${counts[c.name] || 0}</td>`;
+    const name = tr.querySelector('.name'); name.value = c.name;
+    name.addEventListener('change', () => renameChar(c, name.value));
+    tr.querySelector('.desc').textContent = c.description || '';
+    const sel = tr.querySelector('select');
+    const blank = document.createElement('option'); blank.value = ''; blank.textContent = voices.length ? 'Choose a voice' : 'Load voices first'; sel.appendChild(blank);
+    let found = false;
+    for(const v of voices){ const o = document.createElement('option'); o.value = v.id; o.textContent = voiceLabel(v); sel.appendChild(o); if(v.id === c.voiceId) found = true; }
+    if(c.voiceId && !found){ const o = document.createElement('option'); o.value = c.voiceId; o.textContent = 'Saved voice ' + c.voiceId; sel.appendChild(o); }
+    sel.value = c.voiceId || '';
+    sel.addEventListener('change', () => { c.voiceId = sel.value; castChanged(c); });
+    tr.querySelector('button').addEventListener('click', () => {
+      const v = voices.find(v => v.id === c.voiceId);
+      if(!v || !v.preview) return toast('Pick a voice with a preview first.', true);
+      if(previewEl) previewEl.pause();
+      previewEl = new Audio(v.preview); previewEl.play().catch(() => toast('The preview could not play.', true));
+    });
+    body.appendChild(tr);
+    for(const ch of [...(c.voiceChanges || [])].sort((a, b) => changeOrder(a) - changeOrder(b))) body.appendChild(changeRow(c, ch, () => previewEl, p => previewEl = p));
+  }
+}
+function changeOrder(ch){
+  let n = 0;
+  for(const s of project.scenes){ if(s.id === ch.sceneId){ const i = s.lines.findIndex(l => l.id === ch.lineId); return n + Math.max(0, i); } n += s.lines.length; }
+  return Infinity;
+}
+function voiceSelect(value, onChange, label){
+  const sel = document.createElement('select'); sel.setAttribute('aria-label', label);
+  const blank = document.createElement('option'); blank.value = ''; blank.textContent = voices.length ? 'Choose a voice' : 'Load voices first'; sel.appendChild(blank);
+  let found = false;
+  for(const v of voices){ const o = document.createElement('option'); o.value = v.id; o.textContent = voiceLabel(v); sel.appendChild(o); if(v.id === value) found = true; }
+  if(value && !found){ const o = document.createElement('option'); o.value = value; o.textContent = 'Saved voice ' + value; sel.appendChild(o); }
+  sel.value = value || ''; sel.addEventListener('change', () => onChange(sel.value));
+  return sel;
+}
+function changeRow(c, ch, getPrev, setPrev){
+  const tr = document.createElement('tr'); tr.className = 'vc-row';
+  const si = project.scenes.findIndex(s => s.id === ch.sceneId);
+  const line = si >= 0 ? project.scenes[si].lines.find(l => l.id === ch.lineId) : null;
+  const where = si < 0 ? 'its scene was removed' : `from scene ${si + 1}${line ? `, “${line.text.replace(/\[[^\]]*\]\s*/g, '').slice(0, 40)}${line.text.length > 40 ? '…' : ''}”` : ''}`;
+  tr.innerHTML = `<td class="vc-where"><span class="vc-arrow" aria-hidden="true">↳</span> <span></span></td><td class="desc"><input type="text" class="vc-note" placeholder="New voice, e.g. woman, 30s, warm"></td><td></td><td><div class="row"><button class="btn ghost small">Preview</button><button class="icon" title="Remove this voice change" aria-label="Remove this voice change">✕</button></div></td><td></td>`;
+  tr.querySelector('.vc-where span:last-child').textContent = where;
+  const note = tr.querySelector('.vc-note'); note.value = ch.note || '';
+  note.addEventListener('change', () => { ch.note = note.value.trim(); saveProject(); });
+  tr.children[2].appendChild(voiceSelect(ch.voiceId, v => { ch.voiceId = v; castChanged(c); renderCast(); }, `Voice for ${c.name} ${where}`));
+  if(!ch.voiceId) tr.classList.add('needs');
+  const [prev, del] = tr.querySelectorAll('button');
+  prev.addEventListener('click', () => {
+    const v = voices.find(v => v.id === ch.voiceId);
+    if(!v || !v.preview) return toast('Pick a voice with a preview first.', true);
+    if(getPrev()) getPrev().pause();
+    const a = new Audio(v.preview); setPrev(a); a.play().catch(() => toast('The preview could not play.', true));
+  });
+  del.addEventListener('click', () => {
+    c.voiceChanges = c.voiceChanges.filter(x => x !== ch); castChanged(c); renderCast();
+    toast(`${c.name} keeps the earlier voice from here on.`);
+  });
+  return tr;
+}
+function addVoiceChange(scene, line){
+  const c = project.characters.find(c => c.name === line.speaker);
+  if(!c) return toast('Give this line a speaker first.', true);
+  c.voiceChanges ||= [];
+  if(c.voiceChanges.some(v => v.lineId === line.id)){ showTab('cast'); return toast(`${c.name} already changes voice at this line.`); }
+  const note = prompt(`${c.name}'s voice changes from this line on.\n\nDescribe the new voice (optional), e.g. "woman, early 30s, warm":`, '');
+  if(note === null) return;
+  c.voiceChanges.push({ id: uid(), sceneId: scene.id, lineId: line.id, voiceId: '', note: note.trim() });
+  castChanged(c); showTab('cast');
+  toast(`Added a voice change for ${c.name}. Choose the new voice.`);
+}
+function castChanged(c){
+  for(const s of project.scenes) if(s.lines.some(l => l.speaker === c.name)) dropAudio(s.id);
+  saveProject(); renderScript();
+}
+function renameChar(c, raw){
+  const name = normName(raw); if(!name || name === c.name) return renderCast();
+  const target = project.characters.find(x => x.name === name && x !== c);
+  for(const s of project.scenes) for(const l of s.lines) if(l.speaker === c.name) l.speaker = name;
+  if(target){ project.characters = project.characters.filter(x => x !== c); if(!target.voiceId) target.voiceId = c.voiceId; target.voiceChanges = [...(target.voiceChanges || []), ...(c.voiceChanges || [])]; toast(`Merged into ${name}.`); }
+  else c.name = name;
+  castChanged(target || c); renderCast();
+}
+function autoCast(){
+  if(!voices.length) return toast('Load your voices first.', true);
+  const used = new Set(project.characters.flatMap(c => [c.voiceId, ...(c.voiceChanges || []).map(v => v.voiceId)]).filter(Boolean));
+  let n = 0;
+  const slots = [];
+  for(const c of project.characters){
+    slots.push({ get: () => c.voiceId, set: v => c.voiceId = v, text: c.description, avoid: null });
+    for(const ch of c.voiceChanges || []) slots.push({ get: () => ch.voiceId, set: v => ch.voiceId = v, text: ch.note || c.description, avoid: c.voiceId });
+  }
+  for(const slot of slots){
+    if(slot.get()) continue;
+    const d = ' ' + (slot.text || '').toLowerCase() + ' ';
+    const g = /\b(woman|female|girl|mother|grandmother|lady|queen|wife|sister|daughter|she)\b/.test(d) ? 'female'
+            : /\b(man|male|boy|father|grandfather|gentleman|king|husband|brother|son|he)\b/.test(d) ? 'male' : '';
+    const age = /\b(old|elderly|older|aged|grand\w*|sixties|seventies)\b/.test(d) ? 'old'
+              : /\b(young|teen\w*|child|kid|girl|boy|youthful|twenties)\b/.test(d) ? 'young'
+              : /\bmiddle/.test(d) ? 'middle' : '';
+    let best = null, score = -Infinity;
+    for(const v of voices){
+      const L = v.labels; let s = 0;
+      if(g && L.gender){ s += L.gender === g ? 4 : -6; }
+      if(age && (L.age || '').includes(age)) s += 2;
+      if(!used.has(v.id)) s += 3;
+      if(v.id === slot.avoid) s -= 20;
+      if(s > score){ score = s; best = v; }
+    }
+    if(best){ slot.set(best.id); used.add(best.id); n++; }
+  }
+  saveProject(); renderCast(); renderScript();
+  toast(n ? `Cast ${n} voice(s). Preview them and swap any that don't fit.` : 'Everyone already has a voice.');
+}
+
+/* ---------- rendering audio ---------- */
+function elevenError(d){
+  if(!d) return '';
+  const det = d.detail;
+  if(typeof det === 'string') return det;
+  if(det?.message) return det.message;
+  if(Array.isArray(det)) return det.map(x => x.msg || JSON.stringify(x)).join('; ');
+  return d.message || '';
+}
+/* Which voice speaks each line: a character's starting voice, replaced at each voice change in story order. */
+function voiceTimeline(){
+  const lineIds = new Set(project.scenes.flatMap(s => s.lines.map(l => l.id)));
+  const anchors = new Map();
+  for(const c of project.characters) for(const ch of c.voiceChanges || []){
+    const key = lineIds.has(ch.lineId) ? 'L' + ch.lineId : 'S' + ch.sceneId;   // line deleted: fall back to scene start
+    if(!anchors.has(key)) anchors.set(key, []);
+    anchors.get(key).push([c.name, ch]);
+  }
+  const cur = Object.fromEntries(project.characters.map(c => [c.name, { voiceId: c.voiceId || '', change: null }]));
+  const map = new Map();
+  for(const s of project.scenes){
+    for(const [n, ch] of anchors.get('S' + s.id) || []) cur[n] = { voiceId: ch.voiceId, change: ch };
+    for(const l of s.lines){
+      for(const [n, ch] of anchors.get('L' + l.id) || []) cur[n] = { voiceId: ch.voiceId, change: ch };
+      map.set(l.id, cur[l.speaker] || { voiceId: '', change: null });
+    }
+  }
+  return map;
+}
+function buildChunks(scene, idx){
+  const timeline = voiceTimeline();
+  const chunks = []; let cur = [], len = 0, vs = new Set();
+  for(const l of scene.lines){
+    const text = l.text.trim(); if(!text) continue;
+    const v = timeline.get(l.id) || { voiceId: '' };
+    if(!v.voiceId) throw new Error(v.change
+      ? `${l.speaker}'s voice change${v.change.note ? ` (${v.change.note})` : ''} has no voice yet, and it applies in scene ${idx + 1}. Cast it in step 3.`
+      : `${l.speaker || 'A line'} in scene ${idx + 1} has no voice yet. Cast it in step 3.`);
+    const c = { voiceId: v.voiceId };
+    const newVoice = !vs.has(c.voiceId);
+    if(cur.length && (len + text.length > MAX_DIALOGUE_CHARS || (newVoice && vs.size >= MAX_VOICES_PER_REQUEST))){
+      chunks.push(cur); cur = []; len = 0; vs = new Set();
+    }
+    cur.push({ text, voice_id: c.voiceId }); len += text.length; vs.add(c.voiceId);
+  }
+  if(cur.length) chunks.push(cur);
+  return chunks;
+}
+async function renderScene(scene){
+  const idx = project.scenes.indexOf(scene);
+  const chunks = buildChunks(scene, idx);
+  if(!chunks.length) throw new Error(`Scene ${idx + 1} has no lines to render.`);
+  const blobs = [];
+  for(const [i, inputs] of chunks.entries()){
+    status(`Rendering scene ${idx + 1}${chunks.length > 1 ? `, part ${i + 1} of ${chunks.length}` : ''}…`);
+    const body = { inputs, model_id: settings.elevenModel };
+    if(settings.stability !== '') body.settings = { stability: Number(settings.stability) };
+    if(settings.language.trim()) body.language_code = settings.language.trim();
+    const r = await fetch('https://api.elevenlabs.io/v1/text-to-dialogue?output_format=mp3_44100_128', {
+      method: 'POST', headers: { 'xi-api-key': settings.elevenKey, 'content-type': 'application/json' }, body: JSON.stringify(body)
+    });
+    if(!r.ok){
+      const d = await r.json().catch(() => null);
+      throw new Error(`Scene ${idx + 1}: ElevenLabs returned ${r.status}: ${elevenError(d) || r.statusText}`);
+    }
+    blobs.push(await r.blob());
+  }
+  dropAudio(scene.id);
+  audio[scene.id] = { blobs, url: URL.createObjectURL(new Blob(blobs, { type: 'audio/mpeg' })) };
+  updateSceneFoot(scene);
+}
+function dropAudio(id){
+  if(audio[id]){ URL.revokeObjectURL(audio[id].url); delete audio[id]; }
+}
+function checkElevenKey(){
+  if(settings.elevenKey) return true;
+  showTab('keys'); $('#elevenKey').focus(); toast('Add your ElevenLabs API key to render audio.', true); return false;
+}
+async function renderOne(scene){
+  if(busy || !checkElevenKey()) return;
+  setBusy(true);
+  try { await renderScene(scene); toast(`Scene ${project.scenes.indexOf(scene) + 1} is ready.`); }
+  catch(e){ toast(e.message, true); }
+  setBusy(false);
+}
+async function renderMany(scenes, label){
+  if(busy || !checkElevenKey()) return;
+  const todo = scenes.filter(s => !audio[s.id]);
+  if(!todo.length) return toast(`Every scene${label ? ' in ' + label : ''} is already rendered.`);
+  setBusy(true);
+  let n = 0;
+  try { for(const s of todo){ await renderScene(s); n++; } toast(`Rendered ${n} scene(s)${label ? ' in ' + label : ''}.`); }
+  catch(e){ toast(`${e.message} (${n} scene(s) rendered before this.)`, true); }
+  setBusy(false); renderMix(); renderScript();
+}
+function renderAll(){ return renderMany(project.scenes); }
+
+/* ---------- mix + export ---------- */
+function renderMix(){
+  const body = $('#mixBody'); body.innerHTML = '';
+  $('#mixEmpty').hidden = !!project.scenes.length;
+  const sceneRow = (s, i) => {
+    const who = [...new Set(s.lines.map(l => l.speaker))].length;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="num">${i + 1}</td><td></td><td class="num">${who}</td><td class="st"></td><td></td>`;
+    tr.children[1].textContent = s.heading || '(untitled scene)';
+    const st = tr.querySelector('.st'), act = tr.children[4];
+    if(audio[s.id]){
+      st.innerHTML = '<span class="ready">Ready</span>';
+      const a = document.createElement('audio'); a.controls = true; a.preload = 'none'; a.src = audio[s.id].url; a.style.height = '32px'; act.appendChild(a);
+    } else {
+      st.textContent = 'Not rendered';
+      const b = document.createElement('button'); b.className = 'btn ghost small'; b.textContent = 'Render scene'; b.disabled = busy; b.dataset.needsIdle = '';
+      b.addEventListener('click', () => renderOne(s)); act.appendChild(b);
+    }
+    body.appendChild(tr);
+  };
+  if(!project.episodes.length){ project.scenes.forEach(sceneRow); return; }
+  let n = 0;
+  for(const ep of project.episodes){
+    const scenes = project.scenes.filter(s => s.episodeId === ep.id);
+    const ready = scenes.filter(s => audio[s.id]).length;
+    const tr = document.createElement('tr'); tr.className = 'ep-row';
+    tr.innerHTML = `<td></td><td></td><td></td><td>${ready} of ${scenes.length} ready</td><td><div class="row"></div></td>`;
+    tr.children[1].textContent = ep.title;
+    const row = tr.querySelector('.row');
+    const mk = (label, fn, idle) => { const b = document.createElement('button'); b.className = 'btn ghost small'; b.textContent = label; if(idle){ b.dataset.needsIdle = ''; b.disabled = busy; } b.addEventListener('click', fn); row.appendChild(b); };
+    const name = slug() + '-' + ep.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if(ready < scenes.length) mk('Render episode', () => renderMany(scenes, ep.title), true);
+    if(ready){ mk('WAV', () => exportWav(scenes, name), true); mk('MP3', () => exportMp3(scenes, name)); }
+    body.appendChild(tr);
+    for(const s of scenes) sceneRow(s, n++);
+  }
+}
+function readyScenes(scenes = project.scenes){
+  const ready = scenes.filter(s => audio[s.id]);
+  if(!ready.length){ toast('Render at least one scene first.', true); return null; }
+  const missing = scenes.length - ready.length;
+  if(missing && !confirm(`${missing} scene(s) aren't rendered yet. Export the rendered ones only?`)) return null;
+  return ready;
+}
+function exportMp3(scenes, name = slug()){
+  const ready = readyScenes(scenes); if(!ready) return;
+  download(new Blob(ready.flatMap(s => audio[s.id].blobs), { type: 'audio/mpeg' }), name + '.mp3');
+}
+async function exportWav(scenes, name = slug()){
+  if(busy) return;
+  const ready = readyScenes(scenes); if(!ready) return;
+  setBusy(true);
+  try {
+    const ac = new AudioContext(); const rate = ac.sampleRate;
+    const gap = new Float32Array(Math.round(Math.max(0, settings.gap) * rate));
+    const parts = [];
+    for(const [i, s] of ready.entries()){
+      status(`Mixing scene ${i + 1} of ${ready.length}…`);
+      for(const b of audio[s.id].blobs){
+        const buf = await ac.decodeAudioData(await b.arrayBuffer());
+        const mono = new Float32Array(buf.length);
+        for(let ch = 0; ch < buf.numberOfChannels; ch++){ const d = buf.getChannelData(ch); for(let j = 0; j < d.length; j++) mono[j] += d[j] / buf.numberOfChannels; }
+        parts.push(mono);
+      }
+      if(i < ready.length - 1) parts.push(gap);
+    }
+    ac.close();
+    const total = parts.reduce((n, p) => n + p.length, 0);
+    const all = new Float32Array(total); let o = 0;
+    for(const p of parts){ all.set(p, o); o += p.length; }
+    download(encodeWav(all, rate), name + '.wav');
+    toast(`Exported ${Math.round(total / rate / 60 * 10) / 10} minutes of audio.`);
+  } catch(e){ toast('The mix failed: ' + e.message, true); }
+  setBusy(false);
+}
+function encodeWav(samples, rate){
+  const buf = new ArrayBuffer(44 + samples.length * 2), v = new DataView(buf);
+  const w = (o, s) => { for(let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data');
+  v.setUint32(40, samples.length * 2, true);
+  for(let i = 0, o = 44; i < samples.length; i++, o += 2){ const s = Math.max(-1, Math.min(1, samples[i])); v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7FFF, true); }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+/* ---------- project files ---------- */
+function exportProject(){
+  download(new Blob([JSON.stringify({ app: 'radio-room', version: 1, ...project }, null, 2)], { type: 'application/json' }), slug() + '.radioroom.json');
+}
+async function importProject(file){
+  try {
+    const p = JSON.parse(await file.text());
+    if(!Array.isArray(p.scenes) || !Array.isArray(p.characters)) throw new Error('That file isn’t a Radio Room project.');
+    for(const id in audio) dropAudio(id);
+    project = normaliseProject(p); chapterPick = new Set();
+    $('#source').value = project.source; updateSourceCount(); saveProject(); applyMode(); renderScript(); showTab('script');
+    toast('Project opened. Audio isn’t saved in project files, so render scenes again.');
+  } catch(e){ toast(e.message, true); }
+}
+
+/* ---------- wiring ---------- */
+function updateSourceCount(){ const n = project.source.length; $('#sourceCount').textContent = n ? `${n.toLocaleString()} characters` : ''; }
+
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+for(const k of ['anthropicKey','claudeModel','elevenKey','elevenModel','stability','language']){
+  $('#'+k).addEventListener('input', e => { settings[k] = e.target.value.trim(); saveSettings(); });
+}
+$('#remember').addEventListener('change', e => { settings.remember = e.target.checked; saveSettings(); });
+$('#gap').addEventListener('input', e => { settings.gap = Number(e.target.value) || 0; saveSettings(); });
+let chapTimer;
+$('#source').addEventListener('input', e => {
+  project.source = e.target.value; updateSourceCount(); saveProject();
+  clearTimeout(chapTimer); chapTimer = setTimeout(renderChapters, 500);
+});
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
+  project.mode = r.value; saveProject(); applyMode();
+}));
+$('#chapAll').addEventListener('click', () => pickChapters('all'));
+$('#chapNew').addEventListener('click', () => pickChapters('new'));
+$('#chapNone').addEventListener('click', () => pickChapters('none'));
+$('#title').addEventListener('input', e => { project.title = e.target.value; saveProject(); });
+$('#openScriptBtn').addEventListener('click', () => $('#openScript').click());
+$('#openScript').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if(!f) return;
+  try {
+    const text = await readScriptFile(f);
+    project.source = text; $('#source').value = text; updateSourceCount();
+    if(!project.title) { project.title = f.name.replace(/\.[^.]+$/, ''); $('#title').value = project.title; }
+    if(/\.(fdx|fountain)$/i.test(f.name) && project.mode !== 'script'){ project.mode = 'script'; applyMode(); }
+    if(project.mode === 'prose'){ pickChapters('new'); }
+    saveProject(); toast(project.mode === 'prose' ? `Loaded ${f.name}. Check the chapter list, then adapt.` : `Loaded ${f.name}. Check the text, then mark it up.`);
+  } catch(err){ toast(err.message, true); status(''); }
+});
+$('#markupBtn').addEventListener('click', markup);
+$('#markupBtn').dataset.needsIdle = '';
+$('#loadVoices').addEventListener('click', loadVoices);
+$('#autoCast').addEventListener('click', autoCast);
+$('#addChar').addEventListener('click', () => {
+  const name = normName(prompt('Character name') || ''); if(!name) return;
+  if(project.characters.some(c => c.name === name)) return toast(`${name} is already in the cast.`, true);
+  project.characters.push({ name, description: '', voiceId: '' }); saveProject(); renderCast(); renderScript();
+});
+$('#renderAll').addEventListener('click', renderAll);
+$('#renderAll').dataset.needsIdle = '';
+$('#exportWav').addEventListener('click', () => exportWav(project.scenes));
+$('#exportWav').dataset.needsIdle = '';
+$('#exportMp3').addEventListener('click', () => exportMp3(project.scenes));
+$('#saveProject').addEventListener('click', exportProject);
+$('#newProject').addEventListener('click', () => {
+  if((project.scenes.length || project.source.trim() || project.characters.length)
+     && !confirm('Start a new project?\n\nThis clears the source text, the marked-up script, the cast and all rendered audio. Your keys, loaded voices and adaptation settings stay.\n\nUse “Save project” first if you want to keep this one.')) return;
+  for(const id in audio) dropAudio(id);
+  project = normaliseProject({ mode: project.mode, options: project.options });
+  chapterPick = new Set();
+  clearTimeout(saveTimer); store.set('radioroom.project', JSON.stringify(project));
+  $('#source').value = ''; updateSourceCount(); applyMode(); renderScript(); renderCast(); renderMix();
+  $('#sourceBox').open = true; showTab('script'); $('#source').focus();
+  toast('New project started.');
+});
+$('#openProjectBtn').addEventListener('click', () => $('#openProject').click());
+$('#openProject').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if(f) importProject(f); });
+window.addEventListener('beforeunload', e => { if(Object.keys(audio).length){ e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- boot ---------- */
+loadSettings();
+try { project.options = { ...DEFAULT_OPTIONS, ...JSON.parse(store.get('radioroom.lastOptions') || '{}') }; } catch {}
+loadProject();
+try { voices = JSON.parse(store.get('radioroom.voices') || '[]'); } catch { voices = []; }
+$('#source').value = project.source || ''; updateSourceCount();
+if(project.scenes.length) $('#sourceBox').open = false;
+applyMode();
+if(project.mode === 'prose' && !project.episodes.length) pickChapters('new');
+renderScript();
+const startTab = store.get('radioroom.tab') || (settings.anthropicKey && settings.elevenKey ? 'script' : 'keys');
+showTab(startTab);
+</script>
+</body>
+</html>
